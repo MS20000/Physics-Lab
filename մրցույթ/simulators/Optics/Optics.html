@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="hy">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Physics Lab - 360° Projectile Motion</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background: #0f172a;
+            color: white;
+            overflow: hidden;
+        }
+
+        .header {
+            position: absolute;
+            top: 0;
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .stats-panel {
+            background: rgba(15, 23, 42, 0.9);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            pointer-events: all;
+            min-width: 280px;
+            font-family: monospace;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background: #1e293b;
+            padding: 15px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 12px;
+            border-top: 2px solid #334155;
+            align-items: end;
+        }
+
+        canvas {
+            display: block;
+            background: #0f172a;
+        }
+
+        .btn {
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+            text-transform: uppercase;
+            font-size: 11px;
+        }
+
+        .btn-fire {
+            background: #ef4444;
+            color: white;
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
+        }
+
+        .btn-speed {
+            background: #334155;
+            color: #94a3b8;
+            border: 1px solid #475569;
+            padding: 5px 8px;
+        }
+
+        .btn-speed.active {
+            background: #38bdf8;
+            color: #0f172a;
+            border-color: white;
+        }
+
+        .btn-back {
+            background: #475569;
+            color: white;
+            text-decoration: none;
+            text-align: center;
+            pointer-events: all;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        label {
+            color: #94a3b8;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        span.val {
+            color: #38bdf8;
+            float: right;
+            font-family: monospace;
+        }
+
+        input[type="range"] {
+            cursor: pointer;
+            accent-color: #38bdf8;
+        }
+
+        .checkbox-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #334155;
+            padding: 8px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .checkbox-container input {
+            cursor: pointer;
+            width: 18px;
+            height: 18px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header">
+        <div class="stats-panel">
+            <div style="color: #fbbf24; margin-bottom: 8px; font-size: 14px;">⏱ Ժամանակ: <span id="timer">0.00</span> /
+                <span id="limitDisp">5</span> վրկ</div>
+            <div id="liveCoords" style="font-size: 13px; color: #94a3b8;">X: 0 | Y: 0</div>
+            <hr style="border: 0; border-top: 1px solid #334155; margin: 10px 0;">
+            <div style="font-size: 13px;">H-max: <span id="maxH" style="color:#fbbf24">0</span> մ | Range: <span
+                    id="range" style="color:#38bdf8">0</span> մ</div>
+
+            <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 5px;">
+                <button class="btn btn-speed active" onclick="setSpeed(1, this)">1x</button>
+                <button class="btn btn-speed" onclick="setSpeed(2, this)">2x</button>
+                <button class="btn btn-speed" onclick="setSpeed(3, this)">3x</button>
+                <button class="btn btn-speed" onclick="setSpeed(5, this)">5x</button>
+                <button class="btn btn-speed" style="background: #fbbf24; color: black;"
+                    onclick="setSkip()">SKIP</button>
+            </div>
+        </div>
+        <a href="../../index.html" class="btn btn-back">⬅ Գլխավոր</a>
+    </div>
+
+    <canvas id="simCanvas"></canvas>
+
+    <div class="controls">
+        <div class="slider-group">
+            <label>Սկզբնական X <span id="xV" class="val">50</span></label>
+            <input type="range" id="xIn" min="0" max="1500" value="50">
+        </div>
+        <div class="slider-group">
+            <label>Սկզբնական Y <span id="yV" class="val">400</span></label>
+            <input type="range" id="yIn" min="0" max="800" value="400">
+        </div>
+        <div class="slider-group">
+            <label>Արագություն <span id="vV" class="val">100</span></label>
+            <input type="range" id="vIn" min="0" max="300" value="100">
+        </div>
+        <div class="slider-group">
+            <label>Անկյուն (0-360°) <span id="aV" class="val">315</span>°</label>
+            <input type="range" id="aIn" min="0" max="360" value="315">
+        </div>
+        <div class="slider-group">
+            <label>Տևողություն (վրկ) <span id="tV" class="val">8</span></label>
+            <input type="range" id="tIn" min="1" max="30" value="8">
+        </div>
+
+        <label class="checkbox-container">
+            <input type="checkbox" id="groundCheck" checked>
+            <span>Հատակ</span>
+        </label>
+
+        <button class="btn btn-fire" onclick="fire()">ԿՐԱԿԵԼ</button>
+        <button class="btn" style="background:#475569; color: white;" onclick="clearSim()">Մաքրել</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        let projectiles = [];
+        let timeMultiplier = 1;
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight - 135;
+        }
+
+        class Projectile {
+            constructor(x, y, v, angle, limitT) {
+                this.groundLevel = canvas.height - 35;
+                this.startX = x;
+                // Y-ի հաշվարկը շրջված է (0-ն ներքևում է)
+                this.startY = this.groundLevel - y;
+                this.x = this.startX;
+                this.y = this.startY;
+
+                // Անկյան փոխակերպում (JavaScript-ում Y-ը դեպի ներքև է աճում, ուստի -sin)
+                const rad = angle * Math.PI / 180;
+                this.vx = Math.cos(rad) * v * 0.15;
+                this.vy = -Math.sin(rad) * v * 0.15;
+
+                this.g = 0.15;
+                this.restitution = 0.6;
+                this.friction = 0.96;
+
+                this.limitT = limitT * 60;
+                this.age = 0;
+                this.active = true;
+                this.history = [];
+                this.maxH = 0;
+                this.peakPoint = { x: x, y: this.startY };
+                this.hasGround = document.getElementById('groundCheck').checked;
+                this.color = `hsl(${Math.random() * 360}, 70%, 60%)`;
+
+                // Եթե սկզբնական կետը հատակի տակ է, բարձրացնել հատակի մակարդակ
+                if (this.hasGround && this.y > this.groundLevel) this.y = this.groundLevel;
+            }
+
+            update() {
+                if (!this.active) return;
+
+                for (let i = 0; i < timeMultiplier; i++) {
+                    if (!this.active) break;
+
+                    this.history.push({ x: this.x, y: this.y });
+                    if (this.history.length > 2000) this.history.shift();
+
+                    this.vy += this.g;
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    this.age++;
+
+                    if (this.hasGround && this.y >= this.groundLevel) {
+                        this.y = this.groundLevel;
+
+                        if (Math.abs(this.vy) > 0.5) {
+                            this.vy *= -this.restitution;
+                            this.vx *= this.friction;
+                        } else {
+                            this.vy = 0;
+                            this.vx *= 0.98;
+                            if (Math.abs(this.vx) < 0.1) {
+                                this.vx = 0;
+                                this.active = false;
+                            }
+                        }
+                    }
+
+                    let currentH = this.groundLevel - this.y;
+                    if (currentH > this.maxH) {
+                        this.maxH = currentH;
+                        this.peakPoint = { x: this.x, y: this.y };
+                    }
+
+                    if (this.age >= this.limitT) this.active = false;
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.strokeStyle = this.color;
+                ctx.globalAlpha = 0.3;
+                ctx.lineWidth = 2;
+                this.history.forEach((p, idx) => {
+                    if (idx === 0) ctx.moveTo(p.x, p.y);
+                    else ctx.lineTo(p.x, p.y);
+                });
+                ctx.stroke();
+                ctx.globalAlpha = 1.0;
+
+                ctx.fillStyle = "#fbbf24";
+                ctx.beginPath();
+                ctx.arc(this.peakPoint.x, this.peakPoint.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 8, 0, Math.PI * 2);
+                ctx.fillStyle = this.active ? this.color : "#64748b";
+                ctx.fill();
+                ctx.strokeStyle = "white";
+                ctx.stroke();
+            }
+        }
+
+        function setSpeed(s, btn) {
+            timeMultiplier = s;
+            document.querySelectorAll('.btn-speed').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        function setSkip() {
+            projectiles.forEach(p => { while (p.active) { p.update(); } });
+        }
+
+        function fire() {
+            const x = parseInt(document.getElementById('xIn').value);
+            const y = parseInt(document.getElementById('yIn').value);
+            const v = parseInt(document.getElementById('vIn').value);
+            const a = parseInt(document.getElementById('aIn').value);
+            const t = parseInt(document.getElementById('tIn').value);
+            projectiles.push(new Projectile(x, y, v, a, t));
+        }
+
+        function clearSim() { projectiles = []; }
+
+        function loop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (document.getElementById('groundCheck').checked) {
+                ctx.fillStyle = "#1e293b";
+                ctx.fillRect(0, canvas.height - 35, canvas.width, 35);
+                ctx.strokeStyle = "#334155";
+                ctx.beginPath();
+                ctx.moveTo(0, canvas.height - 35);
+                ctx.lineTo(canvas.width, canvas.height - 35);
+                ctx.stroke();
+            }
+
+            projectiles.forEach(p => { p.update(); p.draw(); });
+
+            if (projectiles.length > 0) {
+                const last = projectiles[projectiles.length - 1];
+                document.getElementById('timer').innerText = (last.age / 60).toFixed(2);
+                document.getElementById('liveCoords').innerText = `X: ${Math.round(last.x)} | Y: ${Math.round((canvas.height - 35) - last.y)}`;
+                document.getElementById('maxH').innerText = Math.round(last.maxH);
+                document.getElementById('range').innerText = Math.round(Math.abs(last.x - last.startX));
+            }
+            requestAnimationFrame(loop);
+        }
+
+        const sliders = ['xIn', 'yIn', 'vIn', 'aIn', 'tIn'];
+        const displays = ['xV', 'yV', 'vV', 'aV', 'tV'];
+        sliders.forEach((id, i) => {
+            document.getElementById(id).oninput = function () {
+                document.getElementById(displays[i]).innerText = this.value;
+                if (id === 'tIn') document.getElementById('limitDisp').innerText = this.value;
+            };
+        });
+
+        window.onresize = resize;
+        resize();
+        loop();
+    </script>
+</body>
+
+</html>

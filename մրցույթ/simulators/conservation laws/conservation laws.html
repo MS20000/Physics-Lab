@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="hy">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Իմպուլսի Լաբորատորիա 3.0 + Թեստ</title>
+    <style>
+        body {
+            margin: 0;
+            background: #0f172a;
+            color: white;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* Ձախ կողմ - Կարգավորումներ */
+        .sidebar {
+            width: 350px;
+            background: #1e293b;
+            padding: 20px;
+            height: 100vh;
+            overflow-y: auto;
+            border-right: 2px solid #334155;
+        }
+
+        /* Կենտրոն - Սիմուլյացիա */
+        canvas {
+            flex-grow: 1;
+            background: radial-gradient(circle, #1e293b 0%, #0f172a 100%);
+        }
+
+        /* Աջ կողմ - Թեստային վահանակ */
+        .quiz-panel {
+            width: 350px;
+            background: rgba(30, 41, 59, 0.98);
+            border-left: 2px solid #334155;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            z-index: 20;
+        }
+
+        h3 {
+            color: #38bdf8;
+            margin-top: 0;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 10px;
+            font-size: 18px;
+        }
+
+        .control-group {
+            background: #0f172a;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+        }
+
+        label {
+            font-size: 11px;
+            color: #94a3b8;
+            text-transform: uppercase;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        select,
+        input {
+            width: 100%;
+            background: #1e293b;
+            color: white;
+            border: 1px solid #475569;
+            padding: 8px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+        }
+
+        .speed-monitor {
+            background: #020617;
+            padding: 15px;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            border: 1px solid #1e293b;
+        }
+
+        .speed-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        .val {
+            color: #4ade80;
+            font-weight: bold;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+
+        #startBtn {
+            background: #38bdf8;
+            color: #0f172a;
+        }
+
+        #resetBtn {
+            background: #ef4444;
+            color: white;
+        }
+
+        /* Թեստի ոճերը */
+        .q-header {
+            display: flex;
+            justify-content: space-between;
+            color: #38bdf8;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .question-text {
+            font-size: 14px;
+            line-height: 1.5;
+            margin-bottom: 15px;
+            min-height: 60px;
+        }
+
+        .opt-btn {
+            width: 100%;
+            text-align: left;
+            background: #334155;
+            color: white;
+            border: 1px solid #475569;
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        .opt-btn:hover:not(:disabled) {
+            background: #475569;
+        }
+
+        .correct {
+            background: #22c55e !important;
+        }
+
+        .wrong {
+            background: #ef4444 !important;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="sidebar">
+        <h3>Կառավարում</h3>
+        <div class="control-group">
+            <label>Ժամանակի արագություն</label>
+            <select id="timeScale">
+                <option value="0.1">0.1x (Դանդաղ)</option>
+                <option value="0.5">0.5x</option>
+                <option value="1" selected>1.0x (Նորմալ)</option>
+                <option value="2">2.0x</option>
+            </select>
+        </div>
+        <div id="configsContainer"></div>
+        <button id="startBtn">ՄԻԱՑՆԵԼ</button>
+        <button id="resetBtn">ՎԵՐԱԿԱՆԳՆԵԼ</button>
+
+        <h3>Արագության Մոնիտոր</h3>
+        <div class="speed-monitor" id="monitor"></div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <div class="quiz-panel" id="quizPanel">
+        <div class="q-header">
+            <span>Իմպուլսի Թեստ</span>
+            <span id="qCount">1/20</span>
+        </div>
+        <div id="qContent">
+            <p class="question-text" id="qText">Բեռնակիրը 300 մ ճանապարհն անցավ...</p>
+            <div id="qOptions"></div>
+        </div>
+        <button id="nextBtn" style="margin-top:20px; background:#38bdf8; color:#0f172a; display:none;"
+            onclick="nextQuestion()">ՀԱՋՈՐԴԸ</button>
+    </div>
+
+    <script>
+        // --- 1. ՍԻՄՈՒԼՅԱՑԻԱՅԻ ԿՈԴԸ ---
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const configsContainer = document.getElementById('configsContainer');
+        const monitor = document.getElementById('monitor');
+
+        canvas.width = window.innerWidth - 700; // 350px left + 350px right
+        canvas.height = window.innerHeight;
+
+        let objects = [];
+        let isRunning = false;
+        let timeScale = 1.0;
+
+        for (let i = 1; i <= 5; i++) {
+            configsContainer.innerHTML += `
+                <div class="control-group">
+                    <strong>Մարմին ${i}</strong>
+                    <select id="shape${i}">
+                        <option value="circle" ${i <= 2 ? 'selected' : ''}>Շրջան</option>
+                        <option value="square">Քառակուսի</option>
+                        <option value="none" ${i > 2 ? 'selected' : ''}>Անջատված</option>
+                    </select>
+                    <label>Զանգված (կգ)</label>
+                    <input type="number" id="mass${i}" value="${i * 2}">
+                    <label>Սկզբնական Vx</label>
+                    <input type="number" id="vx${i}" value="${i === 1 ? 4 : 0}">
+                </div>
+            `;
+        }
+
+        class Body {
+            constructor(id, x, y, vx, m, shape, color) {
+                this.id = id; this.x = x; this.y = y; this.vx = vx; this.m = m;
+                this.shape = shape; this.color = color; this.radius = Math.sqrt(m) * 10;
+            }
+            update() {
+                if (isRunning) this.x += this.vx * timeScale;
+                if (this.x - this.radius < 0 || this.x + this.radius > canvas.width) {
+                    this.vx *= -1;
+                    this.x = this.x < this.radius ? this.radius : canvas.width - this.radius;
+                }
+            }
+            draw() {
+                ctx.beginPath(); ctx.fillStyle = this.color;
+                if (this.shape === 'circle') ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                else ctx.rect(this.x - this.radius, this.y - this.radius, this.radius * 2, this.radius * 2);
+                ctx.fill(); ctx.strokeStyle = "white"; ctx.stroke();
+                ctx.fillStyle = "white"; ctx.textAlign = "center"; ctx.fillText(this.id, this.x, this.y + 5);
+            }
+        }
+
+        function setup() {
+            objects = []; isRunning = false;
+            let startX = 100;
+            for (let i = 1; i <= 5; i++) {
+                let shape = document.getElementById(`shape${i}`).value;
+                if (shape === 'none') continue;
+                let m = parseFloat(document.getElementById(`mass${i}`).value);
+                let vx = parseFloat(document.getElementById(`vx${i}`).value);
+                objects.push(new Body(i, startX, canvas.height / 2, vx, m, shape, `hsl(${i * 60}, 70%, 60%)`));
+                startX += 100;
+            }
+        }
+
+        function resolveCollisions() {
+            for (let i = 0; i < objects.length; i++) {
+                for (let j = i + 1; j < objects.length; j++) {
+                    let o1 = objects[i], o2 = objects[j];
+                    let dist = Math.abs(o1.x - o2.x);
+                    if (dist < o1.radius + o2.radius) {
+                        let v1 = (o1.vx * (o1.m - o2.m) + 2 * o2.m * o2.vx) / (o1.m + o2.m);
+                        let v2 = (o2.vx * (o2.m - o1.m) + 2 * o1.m * o1.vx) / (o1.m + o2.m);
+                        o1.vx = v1; o2.vx = v2;
+                        let overlap = (o1.radius + o2.radius - dist) + 0.1;
+                        if (o1.x < o2.x) { o1.x -= overlap / 2; o2.x += overlap / 2; }
+                        else { o1.x += overlap / 2; o2.x -= overlap / 2; }
+                    }
+                }
+            }
+        }
+
+        // --- 2. ԹԵՍՏԱՅԻՆ ԲԱԺԻՆ ---
+        const quizData = [
+            { q: "Ո՞րն է իմպուլսի բանաձևը:", opt: ["P = m/v", "P = m·v", "P = F·t", "P = m·g"], ans: 1 },
+            { q: "Ո՞րն է իմպուլսի չափման միավորը ՄՀ-ում:", opt: ["կգ·մ/վ", "Ն·մ", "կգ/վ", "Ջոուլ"], ans: 0 },
+            { q: "Մարմնի արագությունը մեծացավ 2 անգամ: Ինչպե՞ս փոխվեց նրա իմպուլսը:", opt: ["Չփոխվեց", "Մեծացավ 2 անգամ", "Մեծացավ 4 անգամ", "Փոքրացավ 2 անգամ"], ans: 1 },
+            { q: "Ինչպե՞ս է կոչվում F·Δt մեծությունը:", opt: ["Իմպուլս", "Ուժի հարված", "Աշխատանք", "Ճնշում"], ans: 1 },
+            { q: "Իմպուլսի պահպանման օրենքը կիրառելի է միայն...", opt: ["Բաց համակարգերի համար", "Փակ համակարգերի համար", "Պինդ մարմինների համար", "Հեղուկների համար"], ans: 1 },
+            { q: "Որքա՞ն է դադարի վիճակում գտնվող մարմնի իմպուլսը:", opt: ["m·g", "1", "0", "Անվերջ"], ans: 2 },
+            { q: "Ո՞ր ուղղությամբ է ուղղված մարմնի իմպուլսը:", opt: ["Ուժի ուղղությամբ", "Արագության ուղղությամբ", "Ուժին հակառակ", "Միշտ ուղղահայաց"], ans: 1 },
+            { q: "2 կգ զանգվածով մարմինը շարժվում է 3 մ/վ արագությամբ: Որքա՞ն է նրա իմպուլսը:", opt: ["1.5 կգ·մ/վ", "5 կգ·մ/վ", "6 կգ·մ/վ", "9 կգ·մ/վ"], ans: 2 },
+            { q: "Ռեակտիվ շարժման հիմքում ընկած է...", opt: ["Էներգիայի պահպանումը", "Իմպուլսի պահպանումը", "Օդի դիմադրությունը", "Շփման ուժը"], ans: 1 },
+            { q: "Ի՞նչ է տեղի ունենում բացարձակ առաձգական բախման ժամանակ:", opt: ["Էներգիան կորչում է", "Մարմինները կպչում են", "Էներգիան և իմպուլսը պահպանվում են", "Մարմինները տաքանում են"], ans: 2 },
+            { q: "Ինչպե՞ս է փոխվում հրացանի հետհարվածի արագությունը, եթե փամփուշտի զանգվածը մեծանա:", opt: ["Փոքրանում է", "Մեծանում է", "Չի փոխվում", "Դառնում է զրո"], ans: 1 },
+            { q: "Մարմնի վրա ազդող ուժը մեծացավ 3 անգամ: Ինչպե՞ս կփոխվի իմպուլսի փոփոխությունը նույն ժամանակում:", opt: ["Կմեծանա 3 անգամ", "Կփոքրանա 3 անգամ", "Չի փոխվի", "Կմեծանա 9 անգամ"], ans: 0 },
+            { q: "Ո՞րն է վեկտորական մեծություն:", opt: ["Զանգված", "Ժամանակ", "Իմպուլս", "Էներգիա"], ans: 2 },
+            { q: "Ի՞նչ է տեղի ունենում բացարձակ ոչ առաձգական բախման ժամանակ:", opt: ["Մարմինները հետ են թռչում", "Մարմինները կպչում են և շարժվում միասին", "Արագությունը չի փոխվում", "Իմպուլսը չի պահպանվում"], ans: 1 },
+            { q: "Որքա՞ն է 0.5 կգ զանգվածով գնդակի իմպուլսը, եթե այն շարժվում է 10 մ/վ արագությամբ:", opt: ["20 կգ·մ/վ", "5 կգ·մ/վ", "0.5 կգ·մ/վ", "50 կգ·մ/վ"], ans: 1 },
+            { q: "Ինչպե՞ս կփոխվի մարմնի իմպուլսը, եթե նրա վրա ազդող համազոր ուժը զրո է:", opt: ["Կմեծանա", "Կփոքրանա", "Չի փոխվի", "Կդառնա զրո"], ans: 2 },
+            { q: "Ո՞ր սարքով են չափում զանգվածը իմպուլսը հաշվելու համար:", opt: ["Արագաչափ", "Կշեռք", "Վայրկյանաչափ", "Դինամոմետր"], ans: 1 },
+            { q: "Հրթիռի շարժումը տիեզերքում հնարավոր է շնորհիվ...", opt: ["Աստղերի ձգողության", "Օդի հենարանի", "Ռեակտիվ ուժի", "Արևի լույսի"], ans: 2 },
+            { q: "Ի՞նչն է բնութագրում մարմնի շարժման քանակը:", opt: ["Ուժը", "Ճնշումը", "Իմպուլսը", "Արագացումը"], ans: 2 },
+            { q: "Ուժի հարվածի միավորը Ն·վ-ն է: Այն նույնական է...", opt: ["կգ·մ/վ", "կգ·մ/վ²", "Ջոուլին", "Վատտին"], ans: 0 }
+        ];
+
+        let currentQ = 0, score = 0;
+        function loadQuestion() {
+            if (currentQ >= quizData.length) { finishQuiz(); return; }
+            const q = quizData[currentQ];
+            document.getElementById('qCount').innerText = `${currentQ + 1}/20`;
+            document.getElementById('qText').innerText = q.q;
+            const optDiv = document.getElementById('qOptions'); optDiv.innerHTML = '';
+            q.opt.forEach((text, i) => {
+                const btn = document.createElement('button'); btn.className = 'opt-btn';
+                btn.innerText = text; btn.onclick = () => checkAns(i, btn);
+                optDiv.appendChild(btn);
+            });
+            document.getElementById('nextBtn').style.display = 'none';
+        }
+
+        function checkAns(idx, btn) {
+            const correct = quizData[currentQ].ans;
+            const buttons = document.querySelectorAll('.opt-btn');
+            buttons.forEach(b => b.disabled = true);
+            if (idx === correct) { btn.classList.add('correct'); score++; }
+            else { btn.classList.add('wrong'); buttons[correct].classList.add('correct'); }
+            document.getElementById('nextBtn').style.display = 'block';
+        }
+
+        function nextQuestion() { currentQ++; loadQuestion(); }
+
+        function finishQuiz() {
+            const grade = (score / 2).toFixed(1);
+            document.getElementById('quizPanel').innerHTML = `
+                <h3 style="color:#fbbf24">ԱՎԱՐՏ</h3>
+                <p>Ճիշտ՝ ${score}/20</p>
+                <h1 style="color:#38bdf8">${grade} միավոր</h1>
+                <button onclick="location.reload()" style="background:#38bdf8; color:#0f172a;">ՍԿՍԵԼ ՆՈՐԻՑ</button>`;
+        }
+
+        // --- 3. ԱՆԻՄԱՑԻԱ ---
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            resolveCollisions();
+            objects.forEach(obj => { obj.update(); obj.draw(); });
+            monitor.innerHTML = '';
+            objects.forEach(obj => {
+                monitor.innerHTML += `<div class="speed-row"><span>Մարմին ${obj.id}:</span><span class="val">${obj.vx.toFixed(2)} մ/վ</span></div>`;
+            });
+            requestAnimationFrame(animate);
+        }
+
+        document.getElementById('timeScale').onchange = (e) => timeScale = parseFloat(e.target.value);
+        document.getElementById('startBtn').onclick = () => isRunning = true;
+        document.getElementById('resetBtn').onclick = setup;
+
+        setup(); loadQuestion(); animate();
+    </script>
+</body>
+
+</html>

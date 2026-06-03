@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="hy">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Physics Lab - Projectile Motion Quiz 3.0</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background: #0f172a;
+            color: white;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* Quiz Panel Styling */
+        #quiz-container {
+            position: absolute;
+            right: 20px;
+            top: 20px;
+            width: 320px;
+            background: rgba(30, 41, 59, 0.95);
+            border: 1px solid #38bdf8;
+            border-radius: 12px;
+            padding: 15px;
+            z-index: 100;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+
+        .quiz-header {
+            font-weight: bold;
+            color: #38bdf8;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .question {
+            font-size: 14px;
+            margin-bottom: 15px;
+            line-height: 1.4;
+            min-height: 50px;
+        }
+
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .opt-btn {
+            background: #334155;
+            color: white;
+            border: 1px solid #475569;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: left;
+            font-size: 13px;
+            transition: 0.2s;
+        }
+
+        .opt-btn:hover:not(:disabled) {
+            background: #475569;
+        }
+
+        .correct {
+            background: #22c55e !important;
+            border-color: #f0fff4;
+            color: white;
+        }
+
+        .wrong {
+            background: #ef4444 !important;
+            border-color: #fee2e2;
+            color: white;
+        }
+
+        .difficulty-badge {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+            display: inline-block;
+        }
+
+        .easy {
+            background: #22c55e;
+        }
+
+        .medium {
+            background: #eab308;
+        }
+
+        .hard {
+            background: #ef4444;
+        }
+
+        /* Simulation Styles */
+        .header {
+            position: absolute;
+            top: 0;
+            width: calc(100% - 360px);
+            padding: 20px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .stats-panel {
+            background: rgba(15, 23, 42, 0.9);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            pointer-events: all;
+            min-width: 280px;
+            font-family: monospace;
+        }
+
+        .controls {
+            background: #1e293b;
+            padding: 15px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 12px;
+            border-top: 2px solid #334155;
+        }
+
+        canvas {
+            flex-grow: 1;
+            background: #0f172a;
+            cursor: crosshair;
+        }
+
+        .btn {
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 11px;
+            transition: 0.3s;
+        }
+
+        .btn-fire {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-speed {
+            background: #334155;
+            color: #94a3b8;
+            margin-right: 5px;
+            padding: 5px 10px;
+        }
+
+        .btn-speed.active {
+            background: #38bdf8;
+            color: #0f172a;
+        }
+
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        label {
+            color: #94a3b8;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        span.val {
+            color: #38bdf8;
+            float: right;
+        }
+
+        input[type="range"] {
+            accent-color: #38bdf8;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="quiz-container">
+        <div class="quiz-header">
+            <span>Շտեմարանային Թեստ</span>
+            <span id="qCount">1/20</span>
+        </div>
+        <div id="quiz-content">
+            <div id="qDifficulty" class="difficulty-badge easy">Հեշտ</div>
+            <p class="question" id="qText">Բեռնակիրը 300 մ ճանապարհն անցավ 5 րոպեում: Որքա՞ն է նրա շարժման արագությունը:
+            </p>
+            <div class="options" id="qOptions"></div>
+        </div>
+        <button id="nextBtn" class="btn" style="width:100%; margin-top:15px; background:#38bdf8; color:#0f172a;"
+            onclick="nextQuestion()">Հաջորդ հարցը</button>
+    </div>
+
+    <div class="header">
+        <div class="stats-panel">
+            <div style="color: #fbbf24; margin-bottom: 8px; font-size: 14px;">⏱ Ժամանակ: <span id="timer">0.00</span> /
+                <span id="limitDisp">8</span> վրկ</div>
+            <div id="liveCoords" style="font-size: 13px; color: #94a3b8;">X: 0 | Y: 0</div>
+            <div style="font-size: 13px;">H-max: <span id="maxH" style="color:#fbbf24">0</span> մ | Range: <span
+                    id="range" style="color:#38bdf8">0</span> մ</div>
+            <div style="margin-top: 10px;">
+                <button class="btn btn-speed active" onclick="setSpeed(1, this)">1x</button>
+                <button class="btn btn-speed" onclick="setSpeed(2, this)">2x</button>
+                <button class="btn btn-speed" onclick="setSpeed(5, this)">5x</button>
+            </div>
+        </div>
+    </div>
+
+    <canvas id="simCanvas"></canvas>
+
+    <div class="controls">
+        <div class="slider-group">
+            <label>Սկզբնական X <span id="xV" class="val">50</span></label>
+            <input type="range" id="xIn" min="0" max="1500" value="50">
+        </div>
+        <div class="slider-group">
+            <label>Սկզբնական Y <span id="yV" class="val">400</span></label>
+            <input type="range" id="yIn" min="0" max="800" value="400">
+        </div>
+        <div class="slider-group">
+            <label>Արագություն <span id="vV" class="val">100</span></label>
+            <input type="range" id="vIn" min="0" max="300" value="100">
+        </div>
+        <div class="slider-group">
+            <label>Անկյուն <span id="aV" class="val">315</span>°</label>
+            <input type="range" id="aIn" min="0" max="360" value="315">
+        </div>
+        <div class="slider-group">
+            <label>Տևողություն <span id="tV" class="val">8</span></label>
+            <input type="range" id="tIn" min="1" max="30" value="8">
+        </div>
+        <button class="btn btn-fire" onclick="fire()">ԿՐԱԿԵԼ</button>
+        <button class="btn" style="background:#475569; color: white;" onclick="clearSim()">Մաքրել</button>
+    </div>
+
+    <script>
+        // --- 20 ՀԱՐՑԵՐԻ ԲԱԶԱ ---
+        const questions = [
+            { q: "Մարմինը շարժվում է v = 2 + 3t օրենքով: Որքա՞ն է նրա արագացումը:", opt: ["2 մ/վ²", "3 մ/վ²", "5 մ/վ²", "0"], ans: 1, diff: "easy" },
+            { q: "Ինչպե՞ս է ուղղված արագացումը հավասարաչափ դանդաղող շարժման դեպքում:", opt: ["Արագության ուղղությամբ", "Արագությանը հակառակ", "Ուղղահայաց արագությանը", "Զրոյական է"], ans: 1, diff: "easy" },
+            { q: "Որքա՞ն է հորիզոնական նետված մարմնի արագացումը (առանց դիմադրության):", opt: ["0", "9.8 մ/վ²", "Կախված է զանգվածից", "Փոփոխական է"], ans: 1, diff: "easy" },
+            { q: "Ինչպիսի՞ն է հետագծի տեսքը հորիզոնի նկատմամբ անկյան տակ նետված մարմնի համար:", opt: ["Շրջանագիծ", "Ուղիղ գիծ", "Պարաբոլ", "Էլիպս"], ans: 2, diff: "easy" },
+            { q: "Ո՞ր կետում է մարմնի արագությունը նվազագույնը պարաբոլիկ հետագծով շարժվելիս:", opt: ["Սկզբնակետում", "Վերջնակետում", "Ամենաբարձր կետում", "Բոլոր կետերում նույնն է"], ans: 2, diff: "easy" },
+            { q: "Շրջանագծային հավասարաչափ շարժման ժամանակ ի՞նչն է մնում հաստատուն:", opt: ["Արագության վեկտորը", "Արագության մոդուլը", "Արագացման վեկտորը", "Ոչ մեկը"], ans: 1, diff: "easy" },
+            { q: "Ի՞նչ է ցույց տալիս արագության գրաֆիկի տակ ընկած պատկերի մակերեսը:", opt: ["Արագացումը", "Ժամանակը", "Տեղափոխությունը", "Ուժը"], ans: 2, diff: "easy" },
+            { q: "Մարմինը նետված է 20 մ/վ արագությամբ հորիզոնի նկատմամբ 30° անկյան տակ: Որքա՞ն է հորիզոնական արագությունը (Vx):", opt: ["10 մ/վ", "17.3 մ/վ", "20 մ/վ", "5 մ/վ"], ans: 1, diff: "medium" },
+            { q: "Որքա՞ն է ազատ անկման ժամանակ անցած ճանապարհը 3 վայրկյանում (g=10):", opt: ["30 մ", "45 մ", "90 մ", "15 մ"], ans: 1, diff: "medium" },
+            { q: "Որքա՞ն պետք է լինի անկյունը, որպեսզի թռիչքի հեռահարությունը լինի առավելագույնը:", opt: ["30°", "45°", "60°", "90°"], ans: 1, diff: "medium" },
+            { q: "Մարմինը սկսում է շարժվել դադարի վիճակից 2 մ/վ² արագացմամբ: Ինչքա՞ն ճանապարհ կանցնի 4-րդ վայրկյանում:", opt: ["16 մ", "8 մ", "7 մ", "9 մ"], ans: 2, diff: "medium" },
+            { q: "Ավտոմեքենան անցավ շրջանագծի 1/4 մասը: Որքա՞ն է տեղափոխության և ճանապարհի հարաբերությունը:", opt: ["√2/(π/2)", "1", "π/2", "√2"], ans: 0, diff: "medium" },
+            { q: "Վերև նետված մարմինը վերադարձավ 4 վ հետո: Ի՞նչ առավելագույն բարձրության է այն հասել (g=10):", opt: ["20 մ", "40 մ", "80 մ", "10 մ"], ans: 0, diff: "medium" },
+            { q: "Երկու մարմին նետված են նույն արագությամբ՝ 30° և 60° անկյունների տակ: Ինչպե՞ս են հարաբերվում հեռահարությունները:", opt: ["L1 > L2", "L1 < L2", "L1 = L2", "L1 = 2L2"], ans: 2, diff: "medium" },
+            { q: "Մարմինը նետված է 15 մ բարձրությունից հորիզոնական 10 մ/վ արագությամբ: Որքա՞ն կլինի թռիչքի հեռահարությունը (g=10):", opt: ["17.3 մ", "10 մ", "20 մ", "15 մ"], ans: 0, diff: "hard" },
+            { q: "Մարմնի կոորդինատը փոխվում է x = 10 + 5t - t² օրենքով: Ե՞րբ մարմինը կկանգնի:", opt: ["5 վ", "2.5 վ", "10 վ", "երբեք"], ans: 1, diff: "hard" },
+            { q: "Որքա՞ն է շրջանագծով շարժվող մարմնի կենտրոնաձիգ արագացումը, եթե շառավիղը կրկնապատկենք, իսկ արագությունը՝ եռապատկենք:", opt: ["Աճում է 4.5 անգամ", "Աճում է 9 անգամ", "Նվազում է 2 անգամ", "Աճում է 1.5 անգամ"], ans: 0, diff: "hard" },
+            { q: "Մարմինը նետված է 45° անկյան տակ: Ի՞նչ հարաբերության մեջ են առավելագույն բարձրությունը և հեռահարությունը:", opt: ["H = L", "H = L/2", "H = L/4", "H = 4L"], ans: 2, diff: "hard" },
+            { q: "Գնացքը շարժվում է 72 կմ/ժ արագությամբ: Արգելակելիս այն անցնում է 200 մ մինչև կանգնելը: Որքա՞ն է արագացման մոդուլը:", opt: ["1 մ/վ²", "2 մ/վ²", "0.5 մ/վ²", "4 մ/վ²"], ans: 0, diff: "hard" },
+            { q: "Մարմինը ազատ անկում է կատարում 80 մ բարձրությունից: Որքա՞ն է նրա արագությունը գետնին հարվածելու պահին (g=10):", opt: ["40 մ/վ", "20 մ/վ", "80 մ/վ", "30 մ/վ"], ans: 0, diff: "hard" }
+        ];
+
+        let currentQ = 0;
+        let score = 0;
+
+        function loadQuestion() {
+            if (currentQ >= questions.length) {
+                showFinalResults();
+                return;
+            }
+
+            const q = questions[currentQ];
+            document.getElementById('qCount').innerText = `${currentQ + 1}/${questions.length}`;
+            document.getElementById('qText').innerText = q.q;
+
+            const diffSpan = document.getElementById('qDifficulty');
+            diffSpan.innerText = q.diff === 'easy' ? 'Հեշտ' : (q.diff === 'medium' ? 'Միջին' : 'Բարդ');
+            diffSpan.className = `difficulty-badge ${q.diff}`;
+
+            const optionsDiv = document.getElementById('qOptions');
+            optionsDiv.innerHTML = '';
+
+            q.opt.forEach((text, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'opt-btn';
+                btn.innerText = text;
+                btn.onclick = () => selectOption(i, btn);
+                optionsDiv.appendChild(btn);
+            });
+
+            // Ակտիվացնել "Հաջորդ" կոճակը միայն պատասխանելուց հետո
+            document.getElementById('nextBtn').disabled = true;
+            document.getElementById('nextBtn').style.opacity = "0.5";
+        }
+
+        function selectOption(idx, btn) {
+            const correct = questions[currentQ].ans;
+            const buttons = document.querySelectorAll('.opt-btn');
+
+            buttons.forEach(b => b.disabled = true); // Անջատել մնացած կոճակները
+
+            if (idx === correct) {
+                btn.classList.add('correct');
+                score++;
+            } else {
+                btn.classList.add('wrong');
+                buttons[correct].classList.add('correct');
+            }
+
+            document.getElementById('nextBtn').disabled = false;
+            document.getElementById('nextBtn').style.opacity = "1";
+        }
+
+        function nextQuestion() {
+            currentQ++;
+            loadQuestion();
+        }
+
+        function showFinalResults() {
+            const grade = (score / 2).toFixed(1); // 10 միավորանոց սանդղակ
+            let message = "";
+            if (grade >= 9) message = "Գերազանց! Դու պատրաստ ես քննությանը:";
+            else if (grade >= 7) message = "Շատ լավ է, բայց ուշադիր եղիր բարդ խնդիրներում:";
+            else if (grade >= 5) message = "Բավարար է, պետք է ավելի շատ պարապել:";
+            else message = "Ցածր արդյունք: Խորհուրդ է տրվում նորից կարդալ թեման:";
+
+            document.getElementById('quiz-content').innerHTML = `
+                <div style="text-align:center; padding: 10px;">
+                    <h2 style="color:#fbbf24">ԱՎԱՐՏ</h2>
+                    <p style="font-size:24px; margin:10px 0;">Ճիշտ՝ ${score}/20</p>
+                    <p style="font-size:18px; color:#38bdf8">Գնահատական՝ ${grade}</p>
+                    <p style="font-size:14px; margin-top:10px; line-height:1.4">${message}</p>
+                    <button class="btn" style="width:100%; margin-top:20px; background:#38bdf8; color:#0f172a" onclick="location.reload()">ՍԿՍԵԼ ՆՈՐԻՑ</button>
+                </div>
+            `;
+            document.getElementById('nextBtn').style.display = 'none';
+            document.getElementById('qCount').innerText = "Վերջ";
+        }
+
+        // --- ՍԻՄՈՒԼՅԱՑԻԱՅԻ ՏՐԱՄԱԲԱՆՈՒԹՅՈՒՆ ---
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        let projectiles = [];
+        let timeMultiplier = 1;
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight - 135;
+        }
+
+        class Projectile {
+            constructor(x, y, v, angle, limitT) {
+                this.groundLevel = canvas.height - 35;
+                this.startX = x;
+                this.startY = this.groundLevel - y;
+                this.x = this.startX;
+                this.y = this.startY;
+                const rad = angle * Math.PI / 180;
+                this.vx = Math.cos(rad) * v * 0.15;
+                this.vy = -Math.sin(rad) * v * 0.15;
+                this.g = 0.15;
+                this.age = 0;
+                this.limitT = limitT * 60;
+                this.active = true;
+                this.history = [];
+                this.maxH = 0;
+                this.color = `hsl(${Math.random() * 360}, 70%, 60%)`;
+            }
+
+            update() {
+                if (!this.active) return;
+                for (let i = 0; i < timeMultiplier; i++) {
+                    if (!this.active) break;
+                    this.history.push({ x: this.x, y: this.y });
+                    this.vy += this.g;
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    this.age++;
+                    if (this.y >= this.groundLevel) {
+                        this.y = this.groundLevel;
+                        this.active = false;
+                    }
+                    let h = this.groundLevel - this.y;
+                    if (h > this.maxH) this.maxH = h;
+                    if (this.age >= this.limitT) this.active = false;
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.strokeStyle = this.color;
+                ctx.globalAlpha = 0.3;
+                this.history.forEach((p, idx) => {
+                    if (idx === 0) ctx.moveTo(p.x, p.y);
+                    else ctx.lineTo(p.x, p.y);
+                });
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 8, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.stroke();
+            }
+        }
+
+        function fire() {
+            const x = parseInt(document.getElementById('xIn').value);
+            const y = parseInt(document.getElementById('yIn').value);
+            const v = parseInt(document.getElementById('vIn').value);
+            const a = parseInt(document.getElementById('aIn').value);
+            const t = parseInt(document.getElementById('tIn').value);
+            projectiles.push(new Projectile(x, y, v, a, t));
+        }
+
+        function setSpeed(s, btn) {
+            timeMultiplier = s;
+            document.querySelectorAll('.btn-speed').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        function clearSim() { projectiles = []; }
+
+        function loop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(0, canvas.height - 35, canvas.width, 35);
+
+            projectiles.forEach(p => { p.update(); p.draw(); });
+
+            if (projectiles.length > 0) {
+                const last = projectiles[projectiles.length - 1];
+                document.getElementById('timer').innerText = (last.age / 60).toFixed(2);
+                document.getElementById('liveCoords').innerText = `X: ${Math.round(last.x)} | Y: ${Math.round((canvas.height - 35) - last.y)}`;
+                document.getElementById('maxH').innerText = Math.round(last.maxH);
+                document.getElementById('range').innerText = Math.round(Math.abs(last.x - last.startX));
+            }
+            requestAnimationFrame(loop);
+        }
+
+        // Sliders setup
+        ['xIn', 'yIn', 'vIn', 'aIn', 'tIn'].forEach(id => {
+            document.getElementById(id).oninput = function () {
+                document.getElementById(id.replace('In', 'V')).innerText = this.value;
+            }
+        });
+
+        window.onresize = resize;
+        resize();
+        loadQuestion();
+        loop();
+    </script>
+</body>
+
+</html>

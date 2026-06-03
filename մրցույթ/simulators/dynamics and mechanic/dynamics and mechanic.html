@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="hy">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Physics Lab - Dynamics & Forces Quiz</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background: #0f172a;
+            color: white;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* Quiz Panel (Աջ կողմում) */
+        #quiz-container {
+            position: absolute;
+            right: 20px;
+            top: 20px;
+            width: 320px;
+            background: rgba(30, 41, 59, 0.95);
+            border: 1px solid #38bdf8;
+            border-radius: 12px;
+            padding: 15px;
+            z-index: 100;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+
+        .quiz-header {
+            font-weight: bold;
+            color: #38bdf8;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .question {
+            font-size: 14px;
+            margin-bottom: 15px;
+            line-height: 1.4;
+            min-height: 50px;
+        }
+
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .opt-btn {
+            background: #334155;
+            color: white;
+            border: 1px solid #475569;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: left;
+            font-size: 13px;
+            transition: 0.2s;
+        }
+
+        .opt-btn:hover:not(:disabled) {
+            background: #475569;
+        }
+
+        .correct {
+            background: #22c55e !important;
+            border-color: #f0fff4;
+        }
+
+        .wrong {
+            background: #ef4444 !important;
+            border-color: #fee2e2;
+        }
+
+        .difficulty-badge {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+            display: inline-block;
+        }
+
+        .easy {
+            background: #22c55e;
+        }
+
+        .medium {
+            background: #eab308;
+        }
+
+        .hard {
+            background: #ef4444;
+        }
+
+        /* Stats Panel (Ձախ վերևում) */
+        .header {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .stats-panel {
+            background: rgba(15, 23, 42, 0.9);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            pointer-events: all;
+            min-width: 250px;
+            font-family: monospace;
+        }
+
+        canvas {
+            flex-grow: 1;
+            background: #0f172a;
+            cursor: crosshair;
+        }
+
+        /* Controls (Ներքևում) */
+        .controls {
+            background: #1e293b;
+            padding: 15px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 12px;
+            border-top: 2px solid #334155;
+        }
+
+        .btn {
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 11px;
+            transition: 0.3s;
+        }
+
+        .btn-fire {
+            background: #38bdf8;
+            color: #0f172a;
+        }
+
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        label {
+            color: #94a3b8;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        span.val {
+            color: #38bdf8;
+            float: right;
+        }
+
+        input[type="range"],
+        select {
+            accent-color: #38bdf8;
+            cursor: pointer;
+            background: #0f172a;
+            color: white;
+            border-radius: 4px;
+            border: 1px solid #475569;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="quiz-container">
+        <div class="quiz-header">
+            <span>Դինամիկա և Ուժեր</span>
+            <span id="qCount">1/20</span>
+        </div>
+        <div id="quiz-content">
+            <div id="qDifficulty" class="difficulty-badge easy">Հեշտ</div>
+            <p class="question" id="qText">Բեռնակիրը 300 մ ճանապարհն անցավ 5 րոպեում...</p>
+            <div class="options" id="qOptions"></div>
+        </div>
+        <button id="nextBtn" class="btn" style="width:100%; margin-top:15px; background:#38bdf8; color:#0f172a;"
+            onclick="nextQuestion()">Հաջորդ հարցը</button>
+    </div>
+
+    <div class="header">
+        <div class="stats-panel">
+            <div style="color: #4ade80; margin-bottom: 5px;">Ek (Կինետիկ): <span id="ekVal">0</span> Ջ</div>
+            <div style="color: #38bdf8; margin-bottom: 5px;">Ep (Պոտենցիալ): <span id="epVal">0</span> Ջ</div>
+            <div style="color: #fbbf24; border-top: 1px solid #334155; padding-top: 5px;">Ընդհանուր: <span
+                    id="etVal">0</span> Ջ</div>
+        </div>
+    </div>
+
+    <canvas id="simCanvas"></canvas>
+
+    <div class="controls">
+        <div class="slider-group">
+            <label>Ձևը</label>
+            <select id="shapeSel">
+                <option value="circle">Շրջան</option>
+                <option value="square">Քառակուսի</option>
+            </select>
+        </div>
+        <div class="slider-group">
+            <label>Զանգված (կգ) <span id="mVal" class="val">2</span></label>
+            <input type="range" id="massIn" min="0.5" max="10" step="0.5" value="2">
+        </div>
+        <div class="slider-group">
+            <label>Քամի (Fx) <span id="fxVal" class="val">0</span></label>
+            <input type="range" id="forceXIn" min="-20" max="20" value="0">
+        </div>
+        <button class="btn btn-fire" id="fireBtn">ԿՐԱԿԵԼ</button>
+        <button class="btn" style="background:#475569; color: white;" onclick="resetSim()">Մաքրել</button>
+    </div>
+
+    <script>
+        // --- 1. 20 ՀԱՐՑԵՐ (ԴԻՆԱՄԻԿԱ) ---
+        const questions = [
+            { q: "Ի՞նչն է մարմնի արագացման պատճառը ըստ Նյուտոնի 2-րդ օրենքի:", opt: ["Զանգվածը", "Ուժը", "Իներցիան", "Արագությունը"], ans: 1, diff: "easy" },
+            { q: "Ինչպե՞ս կփոխվի արագացումը, եթե ուժը մեծացնենք 3 անգամ (m=const):", opt: ["Կփոքրանա 3 անգամ", "Կմնա նույնը", "Կմեծանա 3 անգամ", "Կմեծանա 9 անգամ"], ans: 2, diff: "easy" },
+            { q: "Որքա՞ն է 5 կգ զանգվածով մարմնի վրա ազդող ծանրության ուժը (g=10):", opt: ["0.5 Ն", "5 Ն", "50 Ն", "10 Ն"], ans: 2, diff: "easy" },
+            { q: "Ի՞նչ է չափում դինամոմետրը:", opt: ["Զանգված", "Էներգիա", "Ուժ", "Արագացում"], ans: 2, diff: "easy" },
+            { q: "Ո՞ր ուժն է միշտ ուղղված մարմնի շարժմանը հակառակ:", opt: ["Ծանրության", "Շփման", "Առաձգականության", "Մագնիսական"], ans: 1, diff: "easy" },
+            { q: "Նյուտոնի ո՞ր օրենքն է սահմանում ազդեցության և հակազդեցության հավասարությունը:", opt: ["1-ին", "2-րդ", "3-րդ", "4-րդ"], ans: 2, diff: "easy" },
+            { q: "2 կգ զանգվածով մարմինը շարժվում է 3 մ/վ² արագացմամբ: Որքա՞ն է արդյունարար ուժը:", opt: ["1.5 Ն", "5 Ն", "6 Ն", "0.6 Ն"], ans: 2, diff: "medium" },
+            { q: "Մարմինը դադարի վիճակում է: Որքա՞ն է նրա վրա ազդող բոլոր ուժերի համազորը:", opt: ["Հավասար է զանգվածին", "0", "9.8 Ն", "Հաստատուն"], ans: 1, diff: "medium" },
+            { q: "Որքա՞ն է 0.2 շփման գործակից ունեցող մակերևույթով սահող 10 կգ մարմնի շփման ուժը:", opt: ["2 Ն", "20 Ն", "50 Ն", "100 Ն"], ans: 1, diff: "medium" },
+            { q: "Զսպանակը 2 սմ սեղմելիս առաջացավ 10 Ն ուժ: Որքա՞ն է կոշտությունը (k):", opt: ["5 Ն/մ", "500 Ն/մ", "20 Ն/մ", "0.2 Ն/մ"], ans: 1, diff: "medium" },
+            { q: "Ո՞րն է ուժի չափման միավորը ՄՀ-ում արտահայտված հիմնական միավորներով:", opt: ["կգ·մ/վ", "կգ·մ/վ²", "կգ·մ²/վ²", "մ/վ²"], ans: 1, diff: "medium" },
+            { q: "Մարմնի վրա ազդում են 3 Ն և 4 Ն ուժեր նույն ուղղությամբ: Որքա՞ն է համազորը:", opt: ["1 Ն", "5 Ն", "7 Ն", "12 Ն"], ans: 2, diff: "medium" },
+            { q: "Որքա՞ն է 60 կգ զանգվածով մարդու կշիռը 2 մ/վ² արագացմամբ վեր բարձրացող վերելակում (g=10):", opt: ["600 Ն", "480 Ն", "720 Ն", "120 Ն"], ans: 2, diff: "hard" },
+            { q: "Երկու մարմինների հեռավորությունը մեծացրին 2 անգամ: Քանի՞ անգամ փոքրացավ ձգողության ուժը:", opt: ["2", "4", "8", "16"], ans: 1, diff: "hard" },
+            { q: "Մարմինը սահում է թեք հարթությամբ: Ո՞ր ուժն է հավասարակշռում ծանրության ուժի ուղղահայաց բաղադրիչին:", opt: ["Շփման", "Հակազդեցության (N)", "Արագացման", "Քարշի"], ans: 1, diff: "hard" },
+            { q: "Ինչպե՞ս է փոխվում մարմնի իներտությունը զանգվածի մեծացման հետ:", opt: ["Մեծանում է", "Փոքրանում է", "Չի փոխվում", "Զրոյանում է"], ans: 0, diff: "hard" },
+            { q: "Տիեզերանավը հեռանում է Երկրից: Ինչպե՞ս է փոխվում նրա զանգվածը:", opt: ["Փոքրանում է", "Մեծանում է", "Չի փոխվում", "Զրոյանում է"], ans: 2, diff: "hard" },
+            { q: "Որքա՞ն է ազատ անկման արագացումը Երկրից 2R հեռավորության վրա (R-ը Երկրի շառավիղն է):", opt: ["g/2", "g/4", "g/9", "g/3"], ans: 2, diff: "hard" },
+            { q: "Մարմինը նետված է 30° անկյան տակ: Հետագծի ո՞ր կետում է համազոր ուժը զրո:", opt: ["Սկզբնակետում", "Գագաթում", "Ոչ մի կետում", "Վերջնակետում"], ans: 2, diff: "hard" },
+            { q: "Ո՞րն է իներցիալ հաշվարկման համակարգը:", opt: ["Պտտվող", "Արագացող", "Դադարի կամ հավասարաչափ շարժման", "Ցանկացած"], ans: 2, diff: "hard" }
+        ];
+
+        let currentQ = 0, score = 0;
+
+        function loadQuestion() {
+            if (currentQ >= questions.length) { showFinalResults(); return; }
+            const q = questions[currentQ];
+            document.getElementById('qCount').innerText = `${currentQ + 1}/20`;
+            document.getElementById('qText').innerText = q.q;
+            document.getElementById('qDifficulty').className = `difficulty-badge ${q.diff}`;
+            document.getElementById('qDifficulty').innerText = q.diff === 'easy' ? 'Հեշտ' : (q.diff === 'medium' ? 'Միջին' : 'Բարդ');
+
+            const optionsDiv = document.getElementById('qOptions');
+            optionsDiv.innerHTML = '';
+            q.opt.forEach((text, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'opt-btn'; btn.innerText = text;
+                btn.onclick = () => selectOption(i, btn);
+                optionsDiv.appendChild(btn);
+            });
+            document.getElementById('nextBtn').disabled = true;
+            document.getElementById('nextBtn').style.opacity = "0.5";
+        }
+
+        function selectOption(idx, btn) {
+            const correct = questions[currentQ].ans;
+            const buttons = document.querySelectorAll('.opt-btn');
+            buttons.forEach(b => b.disabled = true);
+            if (idx === correct) { btn.classList.add('correct'); score++; }
+            else { btn.classList.add('wrong'); buttons[correct].classList.add('correct'); }
+            document.getElementById('nextBtn').disabled = false;
+            document.getElementById('nextBtn').style.opacity = "1";
+        }
+
+        function nextQuestion() { currentQ++; loadQuestion(); }
+
+        function showFinalResults() {
+            const grade = (score / 2).toFixed(1);
+            document.getElementById('quiz-content').innerHTML = `
+                <div style="text-align:center; padding:10px;">
+                    <h2 style="color:#38bdf8">ԱՎԱՐՏ</h2>
+                    <p style="font-size:24px; margin:10px 0;">Ճիշտ՝ ${score}/20</p>
+                    <p style="font-size:18px; color:#fbbf24">Գնահատական՝ ${grade}</p>
+                    <button class="btn" style="width:100%; margin-top:20px; background:#38bdf8; color:#0f172a" onclick="location.reload()">ՍԿՍԵԼ ՆՈՐԻՑ</button>
+                </div>`;
+            document.getElementById('nextBtn').style.display = 'none';
+        }
+
+        // --- 2. ՍԻՄՈՒԼՅԱՑԻԱ (ԴԻՆԱՄԻԿԱ) ---
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        let objects = [];
+        let mass = 2, forceX = 0, airDrag = 0.02, currentShape = 'circle';
+        const g = 0.25;
+
+        function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight - 135; }
+
+        class PhysicsObject {
+            constructor(x, y, vx, vy, m, shape) {
+                this.x = x; this.y = y; this.vx = vx; this.vy = vy; this.m = m; this.shape = shape;
+                this.radius = Math.sqrt(m) * 12; this.color = `hsl(${Math.random() * 360}, 70%, 60%)`;
+            }
+            update() {
+                let dragFx = -this.vx * airDrag;
+                let dragFy = -this.vy * airDrag;
+                this.vx += (forceX + dragFx) / this.m;
+                this.vy += (this.m * g + dragFy) / this.m;
+                this.x += this.vx; this.y += this.vy;
+
+                if (this.y + this.radius > canvas.height) { this.y = canvas.height - this.radius; this.vy *= -0.7; }
+                if (this.x + this.radius > canvas.width || this.x - this.radius < 0) {
+                    this.vx *= -0.8; this.x = this.x < this.radius ? this.radius : canvas.width - this.radius;
+                }
+                if (objects[objects.length - 1] === this) this.updateEnergy();
+            }
+            updateEnergy() {
+                let ek = 0.5 * this.m * (this.vx ** 2 + this.vy ** 2);
+                let ep = this.m * g * (canvas.height - this.y - this.radius);
+                document.getElementById('ekVal').innerText = Math.round(ek);
+                document.getElementById('epVal').innerText = Math.round(ep);
+                document.getElementById('etVal').innerText = Math.round(ek + ep);
+            }
+            draw() {
+                ctx.beginPath(); ctx.fillStyle = this.color; ctx.strokeStyle = "white"; ctx.lineWidth = 2;
+                if (this.shape === 'circle') ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                else ctx.rect(this.x - this.radius, this.y - this.radius, this.radius * 2, this.radius * 2);
+                ctx.fill(); ctx.stroke();
+            }
+        }
+
+        document.getElementById('fireBtn').onclick = () => {
+            objects.push(new PhysicsObject(60, canvas.height - 100, 10 + Math.random() * 5, -10 - Math.random() * 5, mass, currentShape));
+        };
+
+        function resetSim() { objects = []; }
+
+        function loop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            objects.forEach(obj => { obj.update(); obj.draw(); });
+            requestAnimationFrame(loop);
+        }
+
+        // Controls setup
+        document.getElementById('massIn').oninput = function () { mass = parseFloat(this.value); document.getElementById('mVal').innerText = this.value; };
+        document.getElementById('forceXIn').oninput = function () { forceX = parseFloat(this.value); document.getElementById('fxVal').innerText = this.value; };
+        document.getElementById('shapeSel').onchange = function () { currentShape = this.value; };
+
+        window.onresize = resize;
+        resize(); loadQuestion(); loop();
+    </script>
+</body>
+
+</html>
